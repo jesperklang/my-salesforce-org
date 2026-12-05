@@ -16,10 +16,6 @@ metadata:
     - "sf-platform-permission-set-generate"
     - "sf-platform-validation-rule-generate"
     - "sf-platform-metadata-api-context-get"
-  mcpTools:
-    metadata-experts:
-      tools: ["execute_metadata_action"]
-      semver: ">=1.0.0"
 ---
 
 # Generating Lightning App
@@ -64,7 +60,7 @@ This table shows which metadata types are commonly needed for Lightning Experien
 | **Custom Application** | `sf-platform-custom-application-generate` | `sf-platform-metadata-api-context-get` | MUST load skill AND consume schema context |
 | **List View** | `sf-platform-list-view-generate` | `sf-platform-metadata-api-context-get` | MUST load skill AND consume schema context (if requested) |
 | **Validation Rule** | `sf-platform-validation-rule-generate` | `sf-platform-metadata-api-context-get` | MUST load skill AND consume schema context (if requested) |
-| **Flow** | `sf-automation-flow-generate` | `metadata-experts` pipeline | MUST load skill AND run pipeline. **Exempt from the non-Flow schema-context step**. |
+| **Flow** | `sf-automation-flow-generate` | N/A | MUST load skill. **Exempt from the non-Flow schema-context step**. |
 | **Permission Set** | `sf-platform-permission-set-generate` | `sf-platform-metadata-api-context-get` | MUST load skill AND consume schema context |
 
 ### Usage Rules
@@ -194,7 +190,7 @@ PER-TYPE EXECUTION (skill + API context for each):
 - CustomObject: load sf-platform-custom-object-generate + consume sf-platform-metadata-api-context-get for CustomObject
 - CustomField: load sf-platform-custom-field-generate + consume sf-platform-metadata-api-context-get for CustomField
 - ValidationRule: load sf-platform-validation-rule-generate + consume sf-platform-metadata-api-context-get for ValidationRule (if requested)
-- Flow: load sf-automation-flow-generate + run metadata-experts pipeline (if requested)
+- Flow: load sf-automation-flow-generate (if requested)
 - ListView: load sf-platform-list-view-generate + consume sf-platform-metadata-api-context-get for ListView (if requested)
 - CustomTab: load sf-platform-custom-tab-generate + consume sf-platform-metadata-api-context-get for CustomTab
 - FlexiPage: load sf-platform-flexipage-generate + consume sf-platform-metadata-api-context-get for FlexiPage
@@ -203,7 +199,7 @@ PER-TYPE EXECUTION (skill + API context for each):
 
 STATUS LINES TO EMIT BEFORE FILE WRITES:
 - `type=<Type> skill=complete context=complete|unavailable context_sections=<section-list|none>`
-- Flow exception: `type=Flow skill=complete pipeline=complete`
+- Flow exception: `type=Flow skill=complete`
 
 DEPENDENCY ORDER:
 1. Phase 1: Data Model (Objects -> Fields)
@@ -250,9 +246,9 @@ If the context skill or required type/section is unavailable after a real lookup
 
 **4. Flows** (only if requested)
 - ① Load skill: Read `sf-automation-flow-generate` SKILL.md
-- ② Pipeline: Run `metadata-experts/execute_metadata_action` 3-step pipeline (exempt from the non-Flow schema-context step)
-- ③ Status: `type=Flow skill=complete pipeline=complete`
-- ④ Generate + Checkpoint: Generate all Flow files via the pipeline, then proceed to #5
+- ② Follow the loaded skill's instructions
+- ③ Status: `type=Flow skill=complete`
+- ④ Generate + Checkpoint: Generate all Flow files, then proceed to #5
 
 **5. List Views** (only if requested)
 - ① Load skill: Read `sf-platform-list-view-generate` SKILL.md
