@@ -655,7 +655,7 @@ connectedCallback() {
 
 | Topic | Resource |
 |-------|----------|
-| Platform Event definition | [sf-integration-connectivity-generate/references/platform-events-guide.md](../../sf-integration-connectivity-generate/references/platform-events-guide.md) |
+| Platform Event definition | [sf-integration-connectivity-generate/references/platform-events-guide.md](_vendored/platform-events-guide.md) |
 | Publishing from Apex | [sf-apex/references/best-practices.md](../../sf-apex/references/best-practices.md) |
 | State management | [state-management.md](state-management.md) |
 | Agentforce Models API | [sf-agentforce-generate/references/models-api.md](../../sf-agentforce-generate/references/models-api.md) |
