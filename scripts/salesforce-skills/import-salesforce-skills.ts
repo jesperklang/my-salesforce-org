@@ -37,8 +37,6 @@ const CONFIG_HEADER = `# yaml-language-server: $schema=./yaml-schemas/salesforce
 const RELEASE_REQUEST_TIMEOUT_MS = 15_000;
 const FILE_CONCURRENCY = 16;
 const IS_WINDOWS = process.platform === "win32";
-const CI_MODE = process.argv.includes("--ci");
-const OUTPUT_STREAM = CI_MODE ? process.stderr : process.stdout;
 
 type Installation = {
   version: string;
@@ -101,7 +99,7 @@ type ProgressStepId =
   | "save";
 
 function writeLog(message = ""): void {
-  OUTPUT_STREAM.write(`${message}\n`);
+  process.stdout.write(`${message}\n`);
 }
 
 class ProgressDisplay {
@@ -163,10 +161,10 @@ class ProgressDisplay {
 
   private canRenderLive(): boolean {
     return Boolean(
-      OUTPUT_STREAM.isTTY &&
+      process.stdout.isTTY &&
       process.env.TERM !== "dumb" &&
-      OUTPUT_STREAM.columns >= 40 &&
-      OUTPUT_STREAM.rows >= Object.keys(this.steps).length + 3,
+      process.stdout.columns >= 40 &&
+      process.stdout.rows >= Object.keys(this.steps).length + 3,
     );
   }
 
@@ -188,14 +186,14 @@ class ProgressDisplay {
       "",
     );
     const clipped = this.live
-      ? [...text].slice(0, Math.max(1, OUTPUT_STREAM.columns - 1)).join("")
+      ? [...text].slice(0, Math.max(1, process.stdout.columns - 1)).join("")
       : text;
     return style.color ? styleText(style.color, clipped) : clipped;
   }
 
   private clear(): void {
     if (this.drawnLines > 0) {
-      OUTPUT_STREAM.write(`\u001b[${this.drawnLines}F\u001b[0J`);
+      process.stdout.write(`\u001b[${this.drawnLines}F\u001b[0J`);
       this.drawnLines = 0;
     }
   }
@@ -206,7 +204,7 @@ class ProgressDisplay {
     }
     this.clear();
     const lines = Object.values(this.steps).map((step) => this.line(step));
-    OUTPUT_STREAM.write(lines.map((line) => `${line}\r\n`).join(""));
+    process.stdout.write(lines.map((line) => `${line}\r\n`).join(""));
     this.drawnLines = lines.length;
   }
 
@@ -221,7 +219,7 @@ class ProgressDisplay {
   start(): void {
     this.live = this.canRenderLive();
     this.draw();
-    OUTPUT_STREAM.on("resize", this.onResize);
+    process.stdout.on("resize", this.onResize);
     process.once("exit", this.onExit);
   }
 
@@ -296,7 +294,7 @@ class ProgressDisplay {
     this.draw();
     this.live = false;
     this.drawnLines = 0;
-    OUTPUT_STREAM.off("resize", this.onResize);
+    process.stdout.off("resize", this.onResize);
     process.off("exit", this.onExit);
   }
 }
@@ -1384,10 +1382,6 @@ async function main(): Promise<void> {
     printFolders("New skills:", addedFolders, "green");
     printFolders("Updated skills:", changedFolders, "blue");
     writeLog(`\n${styleText("green", "Done!")}`);
-  }
-
-  if (CI_MODE) {
-    process.stdout.write(`${changed}\n`);
   }
 }
 

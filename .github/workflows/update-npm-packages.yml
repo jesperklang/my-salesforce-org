@@ -25,6 +25,7 @@ env:
 jobs:
   update-packages:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       # Full history is needed to inspect and merge the existing update branch.
       - uses: actions/checkout@v7
@@ -37,13 +38,25 @@ jobs:
           node-version: lts/*
           cache: npm
 
-      # Reuse the existing update branch (merging latest main into it) or create it from main.
+      # Check whether an open PR already exists for the update branch.
+      - name: Find open pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          number="$(gh pr list --head "$UPDATE_BRANCH" --base "$BASE_BRANCH" --state open --json number --jq '.[0].number // empty')"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      # Reuse the existing update branch (merging latest main into it) only when an open PR
+      # exists; otherwise start fresh from main so stale or squash-merged branches don't conflict.
       - name: Prepare ${{ env.UPDATE_BRANCH }}
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          if git show-ref --verify --quiet "refs/remotes/origin/$UPDATE_BRANCH"; then
+          if [ -n "$PR_NUMBER" ] && git show-ref --verify --quiet "refs/remotes/origin/$UPDATE_BRANCH"; then
             git switch -c "$UPDATE_BRANCH" "origin/$UPDATE_BRANCH"
             if ! git merge --no-edit "origin/$BASE_BRANCH"; then
               git merge --abort
@@ -51,7 +64,7 @@ jobs:
               exit 1
             fi
           else
-            git switch -c "$UPDATE_BRANCH"
+            git switch -c "$UPDATE_BRANCH" "origin/$BASE_BRANCH"
           fi
 
       # Install after switching branches so node_modules matches this branch's lockfile.
@@ -80,21 +93,20 @@ jobs:
           git commit -m "Update npm packages"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
-      # Check whether an open PR already exists for the update branch.
-      - name: Find open pull request
-        id: pr
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          number="$(gh pr list --head "$UPDATE_BRANCH" --base "$BASE_BRANCH" --state open --json number --jq '.[0].number // empty')"
-          echo "number=$number" >> "$GITHUB_OUTPUT"
-
       # Also push when only main was merged in, so an open pull request stays up to date.
       - name: Push ${{ env.UPDATE_BRANCH }}
         if: steps.commit.outputs.changed == 'true' || steps.pr.outputs.number != ''
-        run: git push origin "HEAD:refs/heads/$UPDATE_BRANCH"
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          if [ -n "$PR_NUMBER" ]; then
+            git push origin "HEAD:refs/heads/$UPDATE_BRANCH"
+          else
+            git push --force-with-lease origin "HEAD:refs/heads/$UPDATE_BRANCH"
+          fi
 
       - name: Create or update pull request
+        id: create_pr
         if: steps.commit.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -107,6 +119,12 @@ jobs:
           section_file="$RUNNER_TEMP/updateAll-section.md"
           summary_file="$RUNNER_TEMP/updateAll-output/summary.md"
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+          label_exists() {
+            local encoded
+            encoded="$(jq -rn --arg label "$1" '$label | @uri')"
+            gh api "repos/$GITHUB_REPOSITORY/labels/$encoded" --silent 2> /dev/null
+          }
 
           # Severity scale from updateAll: 0=none, 1=info, 2=low, 3=moderate, 4=high, 5=critical.
           has_critical=false
@@ -137,18 +155,12 @@ jobs:
             cat "$summary_file"
           } > "$section_file"
 
-          # Append to an existing pull request so earlier updates stay documented.
+          # Comment on an existing pull request so earlier updates stay documented without hitting the body size limit.
           if [ -n "$PR_NUMBER" ]; then
-            gh pr view "$PR_NUMBER" --json body --jq .body > "$body_file"
-            printf '\n\n' >> "$body_file"
-            cat "$section_file" >> "$body_file"
-            edit_args=(--title "$PR_TITLE" --body-file "$body_file")
-            if [ "$has_critical" = "true" ]; then
-              edit_args+=(--add-label "critical")
-            fi
-            gh pr edit "$PR_NUMBER" "${edit_args[@]}"
+            gh pr comment "$PR_NUMBER" --body-file "$section_file"
+            echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
           else
-            # Create a new pull request with the maintenance label (plus critical if unresolved).
+            # Create a new pull request with the maintenance label if it exists.
             {
               printf 'Automated update of npm packages by the daily **%s** workflow.\n\n' "$GITHUB_WORKFLOW"
               cat "$section_file"
@@ -158,10 +170,49 @@ jobs:
               --head "$UPDATE_BRANCH"
               --title "$PR_TITLE"
               --body-file "$body_file"
-              --label "maintenance"
             )
-            if [ "$has_critical" = "true" ]; then
-              create_args+=(--label "critical")
+            if label_exists "maintenance"; then
+              create_args+=(--label "maintenance")
+            else
+              echo "::notice::No label named 'maintenance' exists. Skipping label."
             fi
-            gh pr create "${create_args[@]}"
+            pr_url="$(gh pr create "${create_args[@]}")"
+            echo "$pr_url"
+            echo "number=${pr_url##*/}" >> "$GITHUB_OUTPUT"
           fi
+
+      # Keep the critical label in sync with the latest audit result on any open PR.
+      - name: Sync critical label
+        if: steps.pr.outputs.number != '' || steps.create_pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.create_pr.outputs.number || steps.pr.outputs.number }}
+          WORST_SEVERITY_UNRESOLVED: ${{ steps.update.outputs.worst-severity-unresolved }}
+        run: |
+          has_critical=false
+          if [ "${WORST_SEVERITY_UNRESOLVED:-0}" -ge 5 ]; then
+            has_critical=true
+          fi
+
+          has_label="$(gh pr view "$PR_NUMBER" --json labels --jq 'any(.labels[]; .name == "critical")')"
+
+          if [ "$has_critical" = "true" ] && [ "$has_label" != "true" ]; then
+            if gh api "repos/$GITHUB_REPOSITORY/labels/critical" --silent 2> /dev/null; then
+              gh pr edit "$PR_NUMBER" --add-label "critical"
+            else
+              echo "::notice::No label named 'critical' exists. Skipping label."
+            fi
+          elif [ "$has_critical" != "true" ] && [ "$has_label" = "true" ]; then
+            gh pr edit "$PR_NUMBER" --remove-label "critical"
+          fi
+
+      # Fail with a job summary when unresolved critical vulnerabilities exist but no PR was created/updated.
+      - name: Alert on unresolved critical vulnerabilities
+        if: steps.commit.outputs.changed != 'true' && fromJSON(steps.update.outputs.worst-severity-unresolved || '0') >= 5
+        run: |
+          {
+            printf '> [!CAUTION]\n> Critical vulnerabilities could not be fixed automatically and no package files changed.\n\n'
+            cat "$RUNNER_TEMP/updateAll-output/summary.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::Critical vulnerabilities could not be fixed automatically and no package files changed. See the workflow summary for details."
+          exit 1
