@@ -8,6 +8,8 @@
     "**/.sfdx": true,
     "**/coverage": true,
     "**/hardis-report": true,
+    "**/spell-checker-dictionaries": true,
+    "**/sfdmu": true
   },
   "files.watcherExclude": {
     "**/node_modules/**": true,
@@ -16,6 +18,7 @@
     "**/.sfdx/**": true,
     "**/coverage/**": true,
     "**/hardis-report/**": true,
+    "**/sfdmu": true
   },
   "xml.preferences.showSchemaDocumentationType": "none",
   "extensions.ignoreRecommendations": true,
@@ -55,14 +58,29 @@
 
   // Other Extension Settings
   "cSpell.spellCheckOnlyWorkspaceFiles": true,
-  "vsCodeSfdxHardis.colorUpdateLocation": "User",
-  "vsCodeSfdxHardis.theme.menuIconType": "vscode",
   "better-todo-tree.general.showActivityBarBadge": true,
   "better-todo-tree.general.statusBar": "current file",
   "better-todo-tree.general.tags": ["BUG", "HACK", "FIXME", "TODO"],
   "better-todo-tree.tree.expanded": true,
   "better-todo-tree.filtering.includeHiddenFiles": true,
   "better-todo-tree.filtering.useBuiltInExcludes": "file and search excludes",
-  "sfValidate.customRules": [],
 
+  // Experimental extension
+  "sfValidate.customRules": [
+    {
+      "id": "no-duplicate-dictionary-words",
+      "name": "No duplicate dictionary words",
+      "description": "Reports duplicate entries within spell-checker dictionary files.",
+      "severity": "error",
+      "scope": "workspace",
+      "type": "duplicateWords",
+      "include": ["spell-checker-dictionaries/**/*.txt"],
+      "splitBy": "line",
+      "caseSensitive": false,
+      "ignoreComments": true,
+      "message": "Duplicate dictionary word '{match}' in {file}.",
+      "fix": "Remove the duplicate entry."
+    }
+  ],
+  "sfValidate.scanOnStartup": false,
 }
