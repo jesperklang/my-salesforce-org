@@ -63,5 +63,6 @@
   "better-todo-tree.tree.expanded": true,
   "better-todo-tree.filtering.includeHiddenFiles": true,
   "better-todo-tree.filtering.useBuiltInExcludes": "file and search excludes",
+  "sfValidate.customRules": [],
 
 }
