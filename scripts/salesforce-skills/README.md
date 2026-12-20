@@ -25,30 +25,24 @@ The importer reports configuration and release checks, downloads and checkout, p
 
 ## CI
 
-Run the importer with `--ci` to print only `true` or `false` to stdout; progress and errors go to stderr:
-
-```bash
-npm run --silent sf-skills:ci
-```
-
-The value is `true` if the run adds, updates, or removes a skill, changes a managed link, or creates or updates the configuration. Temporary files are excluded. Failures return a nonzero exit code and no boolean.
-
-When `GITHUB_OUTPUT` is set, the importer also writes a GitHub Actions step output named `changed` on successful runs, with or without `--ci`:
+When `GITHUB_OUTPUT` is set, the importer writes a GitHub Actions step output named `changed` (`true` or `false`) on successful runs. Progress and summaries go to stdout, and errors go to stderr:
 
 ```yaml
-- id: skills
-  run: npm run --silent sf-skills:ci
-- if: steps.skills.outputs.changed == 'true'
+- id: import
+  run: npm run --silent sf-skills
+- if: steps.import.outputs.changed == 'true'
   run: echo "Salesforce skills changed"
 ```
+
+The `changed` output is `true` if the run adds, updates, or removes a skill, changes a managed link, or creates or updates the configuration. Temporary files are excluded.
 
 ### Daily update workflow
 
 [.github/workflows/update-salesforce-skills.yml](../../.github/workflows/update-salesforce-skills.yml) runs the importer every day at 05:00 UTC, and you can also start it manually from the Actions tab. It:
 
-1. Checks out `maintenance/skills`, first merging `main` into it if the branch already exists, or creates the branch from `main`. If the merge conflicts, the run fails so you can resolve the conflicts manually.
+1. Checks whether a pull request is already open for `maintenance/skills`. If so, it reuses that branch and merges `main` into it (failing on merge conflicts so you can resolve them manually); otherwise it starts a fresh branch from `main`.
 2. Runs the importer and, if tracked files changed, commits them with the message `Update Salesforce skills to <version>`.
-3. Pushes the branch and opens a pull request to `main` with the importer output (new, updated and removed skills) in the description. If a pull request is already open, the new output is appended to its description.
+3. Pushes the branch and opens a pull request to `main` (labeled `maintenance` if that label exists) with the importer output (new, updated and removed skills) in the description. If a pull request is already open, it updates the title and posts the new output as a pull request comment.
 
 Creating the pull request requires **Settings > Actions > General > Allow GitHub Actions to create and approve pull requests** to be enabled in the repository.
 

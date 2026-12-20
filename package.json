@@ -23,7 +23,6 @@
     "check:metadata-descriptions": "node scripts/metadata-descriptions/check-metadata-descriptions.ts",
     "check:metadata-descriptions:watch": "node scripts/metadata-descriptions/check-metadata-descriptions.ts --watch",
     "sf-skills": "node scripts/salesforce-skills/import-salesforce-skills.ts",
-    "sf-skills:ci": "node scripts/salesforce-skills/import-salesforce-skills.ts --ci",
     "updateAll": "node scripts/updateAll/updateAll.ts",
     "updateAll:ci": "node scripts/updateAll/updateAll.ts --ci",
     "updateAll:dry-run": "node scripts/updateAll/updateAll.ts --dry-run",
