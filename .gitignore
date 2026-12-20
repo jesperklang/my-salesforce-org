@@ -62,9 +62,8 @@ hardis-report
 # REPO SPECIFIC
 TODO.md
 *.vsix
-
-**/skills/sf-*
-!.agents/skills
+.sf-validate
+spell-checker-dictionaries/ai-use-potential-words.txt
 
 force-app/*
 !force-app/scrollable-field/
@@ -74,3 +73,13 @@ scripts/*
 !/scripts/salesforce-skills/
 !/scripts/agent-rules/
 !/scripts/updateAll/
+
+# LLM SPECIFIC
+.github/copilot-instructions.md
+.github/instructions
+**/skills
+!.agents/skills
+**/rules
+!.agents/rules
+CLAUDE.md
+GEMINI.md
