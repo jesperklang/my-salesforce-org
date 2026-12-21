@@ -42,6 +42,7 @@ onrefresh
 onrowaction
 onvalidated
 tabset
+picklists
 
 ** Formula functions **
 ABS
