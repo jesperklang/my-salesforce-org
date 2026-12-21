@@ -2,11 +2,13 @@ A dictionary for Salesforce related words
 
 ** Salesforce products & services **
 sfdc
+crma
+sfmc
+itsm
 agentforce
 trailhead
 pardot
 omnistudio
-itsm
 
 ** Salesforce Objects **
 olis
@@ -24,9 +26,9 @@ batchable
 queueable
 queueables
 schedulable
-sObject
-SOQL
-SOSL
+sobject
+soql
+sosl
 undelete
 datamask
 picklist
@@ -43,6 +45,16 @@ onrowaction
 onvalidated
 tabset
 picklists
+apexdoc
+autolaunched
+subflow
+autonumber
+flexipages
+listviews
+masterdetail
+permset
+permsets
+recordtype
 
 ** Formula functions **
 ABS

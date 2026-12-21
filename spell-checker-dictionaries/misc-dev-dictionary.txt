@@ -65,3 +65,14 @@ wordwrap
 frontmatter
 createable
 savepoint
+upserted
+upserts
+DAYOFYEAR
+FORMATDURATION
+ISOWEEK
+ISOYEAR
+oncellchange
+onrowselection
+onstatuschange
+updateable
+nillable
