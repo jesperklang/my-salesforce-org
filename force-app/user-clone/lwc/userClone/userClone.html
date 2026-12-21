@@ -1,0 +1,603 @@
+<template>
+  <lightning-card title="Clone User" icon-name="standard:user">
+    <div slot="actions">
+      <lightning-button
+        lwc:if={showResetAction}
+        label="Reset"
+        icon-name="utility:refresh"
+        onclick={handleReset}
+        disabled={isBusy}
+      ></lightning-button>
+    </div>
+
+    <div class="slds-p-around_medium slds-is-relative">
+      <lightning-spinner
+        lwc:if={isBusy}
+        alternative-text={spinnerText}
+        size="medium"
+      ></lightning-spinner>
+
+      <div
+        lwc:if={errorMessage}
+        class="slds-notify slds-notify_alert slds-alert_error slds-m-bottom_medium"
+        role="alert"
+      >
+        <span class="slds-assistive-text">Error</span>
+        <lightning-icon
+          icon-name="utility:error"
+          alternative-text="Error"
+          size="x-small"
+          variant="inverse"
+          class="slds-m-right_x-small"
+        ></lightning-icon>
+        <h2>{errorMessage}</h2>
+      </div>
+
+      <template lwc:if={cloneResult}>
+        <div
+          class="success-panel slds-box slds-p-around_large slds-text-align_center"
+          role="status"
+          aria-live="polite"
+        >
+          <lightning-icon
+            icon-name="action:approval"
+            alternative-text="Success"
+            size="medium"
+            class="slds-m-bottom_small"
+          ></lightning-icon>
+          <h2 class="slds-text-heading_medium slds-m-bottom_xx-small">
+            User Cloned Successfully
+          </h2>
+          <p class="slds-text-body_regular slds-m-bottom_small">
+            <strong>{cloneResult.fullName}</strong> ({cloneResult.username}) has
+            been created.
+          </p>
+          <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_medium">
+            {cloneResultSummary}
+          </p>
+          <div class="slds-grid slds-grid_align-center slds-gutters_x-small">
+            <div class="slds-col slds-grow-none">
+              <lightning-button
+                variant="brand"
+                label="View New User"
+                icon-name="utility:user"
+                onclick={handleNavigateToNewUser}
+              ></lightning-button>
+            </div>
+            <div class="slds-col slds-grow-none">
+              <lightning-button
+                label="Clone Another User"
+                onclick={handleCloneAnother}
+              ></lightning-button>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <template lwc:else>
+        <!-- Step 1: Source User Selection -->
+        <section class="slds-m-bottom_medium">
+          <h2 class="slds-text-heading_small slds-m-bottom_x-small">
+            1. Source User
+          </h2>
+          <lightning-record-picker
+            label="Select User to Clone"
+            placeholder="Search by name or username..."
+            object-api-name="User"
+            value={selectedSourceUserId}
+            display-info={userPickerDisplayInfo}
+            matching-info={userPickerMatchingInfo}
+            onchange={handleSourceUserChange}
+          ></lightning-record-picker>
+
+          <div
+            lwc:if={sourceUser}
+            class="source-summary slds-box slds-box_x-small slds-m-top_small slds-grid slds-wrap slds-grid_vertical-align-center slds-gutters_x-small"
+          >
+            <div class="slds-col slds-grow-none">
+              <lightning-badge label={sourceStatusLabel}></lightning-badge>
+            </div>
+            <div class="slds-col">
+              <span class="slds-text-body_small">
+                <strong>{sourceUser.name}</strong> &middot;
+                {sourceUser.username} &middot; Profile:
+                <strong>{sourceProfileDisplay}</strong> &middot; Role:
+                <strong>{sourceRoleDisplay}</strong>
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <template lwc:if={hasInitData}>
+          <!-- Step 2: New User Details -->
+          <section class="slds-m-bottom_medium">
+            <h2 class="slds-text-heading_small slds-m-bottom_small">
+              2. New User Details
+            </h2>
+
+            <div class="slds-grid slds-wrap slds-gutters_small">
+              <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-m-bottom_small">
+                <lightning-input
+                  label="First Name"
+                  name="firstName"
+                  value={form.firstName}
+                  max-length="40"
+                  onchange={handleFieldChange}
+                ></lightning-input>
+              </div>
+              <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-m-bottom_small">
+                <lightning-input
+                  label="Last Name"
+                  name="lastName"
+                  value={form.lastName}
+                  max-length="80"
+                  required
+                  onchange={handleFieldChange}
+                ></lightning-input>
+              </div>
+              <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-m-bottom_small">
+                <lightning-input
+                  type="email"
+                  label="Email"
+                  name="email"
+                  value={form.email}
+                  required
+                  onchange={handleFieldChange}
+                ></lightning-input>
+              </div>
+              <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-m-bottom_small">
+                <lightning-input
+                  type="email"
+                  label="Username"
+                  name="username"
+                  value={form.username}
+                  field-level-help={usernameHelpText}
+                  required
+                  onchange={handleFieldChange}
+                ></lightning-input>
+              </div>
+              <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-m-bottom_small">
+                <lightning-input
+                  label="Alias"
+                  name="alias"
+                  value={form.alias}
+                  max-length="8"
+                  required
+                  onchange={handleFieldChange}
+                ></lightning-input>
+              </div>
+              <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-m-bottom_small">
+                <lightning-input
+                  label="Nickname"
+                  name="communityNickname"
+                  value={form.communityNickname}
+                  max-length="40"
+                  required
+                  onchange={handleFieldChange}
+                ></lightning-input>
+              </div>
+              <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-m-bottom_small">
+                <lightning-combobox
+                  label="Profile"
+                  name="profileId"
+                  value={form.profileId}
+                  options={profileOptions}
+                  required
+                  onchange={handleFieldChange}
+                ></lightning-combobox>
+              </div>
+              <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-m-bottom_small">
+                <lightning-combobox
+                  label="Role"
+                  name="userRoleId"
+                  value={form.userRoleId}
+                  options={roleOptions}
+                  onchange={handleFieldChange}
+                ></lightning-combobox>
+              </div>
+              <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-m-bottom_small">
+                <lightning-input
+                  label="Title"
+                  name="title"
+                  value={form.title}
+                  max-length="80"
+                  onchange={handleFieldChange}
+                ></lightning-input>
+              </div>
+              <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-m-bottom_small">
+                <lightning-input
+                  label="Department"
+                  name="department"
+                  value={form.department}
+                  max-length="80"
+                  onchange={handleFieldChange}
+                ></lightning-input>
+              </div>
+              <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-m-bottom_small">
+                <lightning-input
+                  label="Company"
+                  name="companyName"
+                  value={form.companyName}
+                  max-length="80"
+                  onchange={handleFieldChange}
+                ></lightning-input>
+              </div>
+              <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-m-bottom_small">
+                <lightning-input
+                  label="Division"
+                  name="division"
+                  value={form.division}
+                  max-length="80"
+                  onchange={handleFieldChange}
+                ></lightning-input>
+              </div>
+            </div>
+
+            <lightning-accordion allow-multiple-sections-open>
+              <lightning-accordion-section
+                name="localeSettings"
+                label="Locale, Language & Time Zone Settings"
+              >
+                <div class="slds-grid slds-wrap slds-gutters_small">
+                  <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-m-bottom_small">
+                    <lightning-combobox
+                      label="Time Zone"
+                      name="timeZoneSidKey"
+                      value={form.timeZoneSidKey}
+                      options={timeZoneOptions}
+                      required
+                      onchange={handleFieldChange}
+                    ></lightning-combobox>
+                  </div>
+                  <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-m-bottom_small">
+                    <lightning-combobox
+                      label="Locale"
+                      name="localeSidKey"
+                      value={form.localeSidKey}
+                      options={localeOptions}
+                      required
+                      onchange={handleFieldChange}
+                    ></lightning-combobox>
+                  </div>
+                  <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-m-bottom_small">
+                    <lightning-combobox
+                      label="Language"
+                      name="languageLocaleKey"
+                      value={form.languageLocaleKey}
+                      options={languageOptions}
+                      required
+                      onchange={handleFieldChange}
+                    ></lightning-combobox>
+                  </div>
+                  <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-m-bottom_small">
+                    <lightning-combobox
+                      label="Email Encoding"
+                      name="emailEncodingKey"
+                      value={form.emailEncodingKey}
+                      options={emailEncodingOptions}
+                      required
+                      onchange={handleFieldChange}
+                    ></lightning-combobox>
+                  </div>
+                </div>
+              </lightning-accordion-section>
+            </lightning-accordion>
+
+            <div class="slds-grid slds-wrap slds-gutters_medium slds-m-top_small">
+              <div class="slds-col slds-grow-none">
+                <lightning-input
+                  type="checkbox"
+                  label="Active"
+                  name="isActive"
+                  checked={form.isActive}
+                  onchange={handleCheckboxChange}
+                ></lightning-input>
+              </div>
+              <div class="slds-col slds-grow-none">
+                <lightning-input
+                  type="checkbox"
+                  label="Generate new password and notify user immediately"
+                  name="sendResetPassword"
+                  checked={form.sendResetPassword}
+                  onchange={handleCheckboxChange}
+                ></lightning-input>
+              </div>
+            </div>
+          </section>
+
+          <!-- Step 3: Assignment Selectors -->
+          <section class="slds-m-bottom_medium">
+            <h2 class="slds-text-heading_small slds-m-bottom_xx-small">
+              3. Assignments
+            </h2>
+            <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_small">
+              The source User's current assignments are pre-selected. Add or
+              remove any items before cloning.
+            </p>
+
+            <lightning-tabset variant="scoped">
+              <lightning-tab
+                label={userPermissionsTabLabel}
+                value="userPermissions"
+              >
+                <div class="slds-grid slds-wrap slds-grid_vertical-align-end slds-gutters_x-small slds-m-bottom_small">
+                  <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                    <lightning-input
+                      type="search"
+                      label="Filter User Permissions"
+                      placeholder="Type to filter available User Permissions..."
+                      data-category="userPermissions"
+                      value={filters.userPermissions}
+                      onchange={handleFilterChange}
+                    ></lightning-input>
+                  </div>
+                  <div class="slds-col slds-grow-none">
+                    <lightning-button
+                      label="Match Source User"
+                      data-category="userPermissions"
+                      onclick={handleMatchSource}
+                    ></lightning-button>
+                  </div>
+                  <div class="slds-col slds-grow-none">
+                    <lightning-button
+                      label="Clear"
+                      data-category="userPermissions"
+                      onclick={handleClearCategory}
+                    ></lightning-button>
+                  </div>
+                </div>
+                <lightning-dual-listbox
+                  name="userPermissions"
+                  label="User Permissions"
+                  source-label="Available"
+                  selected-label="Enabled for New User"
+                  options={filteredUserPermissionOptions}
+                  value={selected.userPermissions}
+                  data-category="userPermissions"
+                  onchange={handleAssignmentChange}
+                ></lightning-dual-listbox>
+              </lightning-tab>
+
+              <lightning-tab label={permissionSetsTabLabel} value="permissionSets">
+                <div class="slds-grid slds-wrap slds-grid_vertical-align-end slds-gutters_x-small slds-m-bottom_small">
+                  <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                    <lightning-input
+                      type="search"
+                      label="Filter Permission Sets"
+                      placeholder="Type to filter available Permission Sets..."
+                      data-category="permissionSets"
+                      value={filters.permissionSets}
+                      onchange={handleFilterChange}
+                    ></lightning-input>
+                  </div>
+                  <div class="slds-col slds-grow-none">
+                    <lightning-button
+                      label="Match Source User"
+                      data-category="permissionSets"
+                      onclick={handleMatchSource}
+                    ></lightning-button>
+                  </div>
+                  <div class="slds-col slds-grow-none">
+                    <lightning-button
+                      label="Clear"
+                      data-category="permissionSets"
+                      onclick={handleClearCategory}
+                    ></lightning-button>
+                  </div>
+                </div>
+                <lightning-dual-listbox
+                  name="permissionSets"
+                  label="Permission Sets"
+                  source-label="Available"
+                  selected-label="Selected for New User"
+                  options={filteredPermissionSetOptions}
+                  value={selected.permissionSets}
+                  data-category="permissionSets"
+                  onchange={handleAssignmentChange}
+                ></lightning-dual-listbox>
+              </lightning-tab>
+
+              <lightning-tab
+                label={permissionSetGroupsTabLabel}
+                value="permissionSetGroups"
+              >
+                <div class="slds-grid slds-wrap slds-grid_vertical-align-end slds-gutters_x-small slds-m-bottom_small">
+                  <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                    <lightning-input
+                      type="search"
+                      label="Filter Permission Set Groups"
+                      placeholder="Type to filter available Permission Set Groups..."
+                      data-category="permissionSetGroups"
+                      value={filters.permissionSetGroups}
+                      onchange={handleFilterChange}
+                    ></lightning-input>
+                  </div>
+                  <div class="slds-col slds-grow-none">
+                    <lightning-button
+                      label="Match Source User"
+                      data-category="permissionSetGroups"
+                      onclick={handleMatchSource}
+                    ></lightning-button>
+                  </div>
+                  <div class="slds-col slds-grow-none">
+                    <lightning-button
+                      label="Clear"
+                      data-category="permissionSetGroups"
+                      onclick={handleClearCategory}
+                    ></lightning-button>
+                  </div>
+                </div>
+                <lightning-dual-listbox
+                  name="permissionSetGroups"
+                  label="Permission Set Groups"
+                  source-label="Available"
+                  selected-label="Selected for New User"
+                  options={filteredPermissionSetGroupOptions}
+                  value={selected.permissionSetGroups}
+                  data-category="permissionSetGroups"
+                  onchange={handleAssignmentChange}
+                ></lightning-dual-listbox>
+              </lightning-tab>
+
+              <lightning-tab label={publicGroupsTabLabel} value="publicGroups">
+                <div class="slds-grid slds-wrap slds-grid_vertical-align-end slds-gutters_x-small slds-m-bottom_small">
+                  <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                    <lightning-input
+                      type="search"
+                      label="Filter Public Groups"
+                      placeholder="Type to filter available Public Groups..."
+                      data-category="publicGroups"
+                      value={filters.publicGroups}
+                      onchange={handleFilterChange}
+                    ></lightning-input>
+                  </div>
+                  <div class="slds-col slds-grow-none">
+                    <lightning-button
+                      label="Match Source User"
+                      data-category="publicGroups"
+                      onclick={handleMatchSource}
+                    ></lightning-button>
+                  </div>
+                  <div class="slds-col slds-grow-none">
+                    <lightning-button
+                      label="Clear"
+                      data-category="publicGroups"
+                      onclick={handleClearCategory}
+                    ></lightning-button>
+                  </div>
+                </div>
+                <lightning-dual-listbox
+                  name="publicGroups"
+                  label="Public Groups"
+                  source-label="Available"
+                  selected-label="Selected for New User"
+                  options={filteredPublicGroupOptions}
+                  value={selected.publicGroups}
+                  data-category="publicGroups"
+                  onchange={handleAssignmentChange}
+                ></lightning-dual-listbox>
+              </lightning-tab>
+
+              <lightning-tab label={queuesTabLabel} value="queues">
+                <div class="slds-grid slds-wrap slds-grid_vertical-align-end slds-gutters_x-small slds-m-bottom_small">
+                  <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                    <lightning-input
+                      type="search"
+                      label="Filter Queues"
+                      placeholder="Type to filter available Queues..."
+                      data-category="queues"
+                      value={filters.queues}
+                      onchange={handleFilterChange}
+                    ></lightning-input>
+                  </div>
+                  <div class="slds-col slds-grow-none">
+                    <lightning-button
+                      label="Match Source User"
+                      data-category="queues"
+                      onclick={handleMatchSource}
+                    ></lightning-button>
+                  </div>
+                  <div class="slds-col slds-grow-none">
+                    <lightning-button
+                      label="Clear"
+                      data-category="queues"
+                      onclick={handleClearCategory}
+                    ></lightning-button>
+                  </div>
+                </div>
+                <lightning-dual-listbox
+                  name="queues"
+                  label="Queues"
+                  source-label="Available"
+                  selected-label="Selected for New User"
+                  options={filteredQueueOptions}
+                  value={selected.queues}
+                  data-category="queues"
+                  onchange={handleAssignmentChange}
+                ></lightning-dual-listbox>
+              </lightning-tab>
+
+              <lightning-tab
+                label={permissionSetLicensesTabLabel}
+                value="permissionSetLicenses"
+              >
+                <div class="slds-grid slds-wrap slds-grid_vertical-align-end slds-gutters_x-small slds-m-bottom_small">
+                  <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                    <lightning-input
+                      type="search"
+                      label="Filter Permission Set Licenses"
+                      placeholder="Type to filter available Permission Set Licenses..."
+                      data-category="permissionSetLicenses"
+                      value={filters.permissionSetLicenses}
+                      onchange={handleFilterChange}
+                    ></lightning-input>
+                  </div>
+                  <div class="slds-col slds-grow-none">
+                    <lightning-button
+                      label="Match Source User"
+                      data-category="permissionSetLicenses"
+                      onclick={handleMatchSource}
+                    ></lightning-button>
+                  </div>
+                  <div class="slds-col slds-grow-none">
+                    <lightning-button
+                      label="Clear"
+                      data-category="permissionSetLicenses"
+                      onclick={handleClearCategory}
+                    ></lightning-button>
+                  </div>
+                </div>
+                <lightning-dual-listbox
+                  name="permissionSetLicenses"
+                  label="Permission Set Licenses"
+                  source-label="Available"
+                  selected-label="Selected for New User"
+                  options={filteredPermissionSetLicenseOptions}
+                  value={selected.permissionSetLicenses}
+                  data-category="permissionSetLicenses"
+                  onchange={handleAssignmentChange}
+                ></lightning-dual-listbox>
+              </lightning-tab>
+            </lightning-tabset>
+          </section>
+
+          <!-- Footer Action Bar -->
+          <div
+            class="action-footer slds-grid slds-wrap slds-grid_align-spread slds-grid_vertical-align-center slds-p-top_medium slds-border_top"
+          >
+            <div class="slds-col slds-m-bottom_x-small">
+              <p class="slds-text-body_small slds-text-color_weak">
+                {selectionSummary}
+              </p>
+            </div>
+            <div class="slds-col slds-grow-none">
+              <lightning-button
+                variant="brand"
+                label="Clone User"
+                icon-name="utility:copy"
+                onclick={handleClone}
+                disabled={isBusy}
+              ></lightning-button>
+            </div>
+          </div>
+        </template>
+
+        <div
+          lwc:else
+          class="empty-state slds-box slds-p-around_large slds-text-align_center"
+        >
+          <lightning-icon
+            icon-name="utility:user"
+            alternative-text="Select a User"
+            size="medium"
+            class="slds-m-bottom_small"
+          ></lightning-icon>
+          <p class="slds-text-body_regular">
+            Select a source User above to load their profile, settings, and
+            assignments for cloning.
+          </p>
+        </div>
+      </template>
+    </div>
+  </lightning-card>
+</template>

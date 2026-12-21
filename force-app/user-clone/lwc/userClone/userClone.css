@@ -1,0 +1,6 @@
+.source-summary,
+.empty-state,
+.success-panel {
+  background-color: var(--slds-g-color-surface-container-2, var(--lwc-colorBackground, transparent));
+  border-color: var(--slds-g-color-border-1, var(--lwc-colorBorder, currentColor));
+}
