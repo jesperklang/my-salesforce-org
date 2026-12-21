@@ -52,6 +52,7 @@ autonumber
 flexipages
 listviews
 masterdetail
+permissionset
 permset
 permsets
 recordtype

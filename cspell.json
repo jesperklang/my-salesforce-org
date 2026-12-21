@@ -28,7 +28,9 @@
     ".vscodeignore",
     "cspell.json",
     "node_modules",
-    "package-lock.json"
+    "package-lock.json",
+    "out",
+    "**/skills/**"
   ],
   "cache": {
     "useCache": true
